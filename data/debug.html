@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Debug Dashboard</title>
+    <style>
+        :root {
+            --bg: #f9fafb;
+            --surface: #ffffff;
+            --text: #111827;
+            --text-muted: #6b7280;
+            --border: #e5e7eb;
+            --primary: #2563eb;
+            --danger: #dc2626;
+            --on-color: #10b981;
+        }
+
+        body {
+            font-family: system-ui, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            padding: 20px;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h1 { margin: 0; }
+        h3 { margin: 0 0 4px 0; }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+
+        .card-header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .card-header-row h3 {
+            margin-bottom: 0;
+        }
+
+        .card-hint {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 4px;
+            margin-bottom: 16px;
+            display: block;
+        }
+
+        button {
+            padding: 8px 16px;
+            border-radius: 6px;
+            border: none;
+            font-weight: 500;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-danger  { background: var(--danger);  color: white; }
+        .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+        .btn-success { background: var(--on-color); color: white; }
+
+        .icon-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 8px;
+            width: 36px;
+            height: 36px;
+        }
+        .icon-btn svg { width: 18px; height: 18px; fill: currentColor; }
+
+        input {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 12px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-family: inherit;
+        }
+        input:last-of-type { margin-bottom: 0; }
+
+        /* Toggle switch */
+        .quick-control {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+        .toggle-label {
+            position: relative;
+            display: inline-block;
+            width: 52px;
+            height: 28px;
+            flex-shrink: 0;
+        }
+        .toggle-label input { opacity: 0; width: 0; height: 0; }
+        .toggle-track {
+            position: absolute;
+            inset: 0;
+            background: var(--border);
+            border-radius: 28px;
+            cursor: pointer;
+            transition: background 0.25s;
+        }
+        .toggle-track::after {
+            content: '';
+            position: absolute;
+            top: 3px; left: 3px;
+            width: 22px; height: 22px;
+            background: white;
+            border-radius: 50%;
+            transition: transform 0.25s;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+        .toggle-label input:checked + .toggle-track { background: var(--on-color); }
+        .toggle-label input:checked + .toggle-track::after { transform: translateX(24px); }
+        .toggle-state-label {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-muted);
+            min-width: 28px;
+            text-align: right;
+        }
+
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--border);
+            flex-shrink: 0;
+            transition: background 0.3s, box-shadow 0.3s;
+        }
+        .status-dot.on { background: var(--on-color); }
+
+        /* Pin tester row */
+        .pin-row {
+            display: flex;
+            gap: 8px;
+            align-items: flex-end;
+        }
+        .pin-row input { margin-bottom: 0; flex: 1; }
+        .pin-row .pin-actions { display: flex; gap: 8px; flex-shrink: 0; }
+
+        /* Servo row */
+        .servo-row {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+        .servo-row input[type="range"] {
+            flex: 1;
+            margin: 0;
+        }
+        .servo-value {
+            font-weight: bold;
+            min-width: 40px;
+            text-align: center;
+        }
+
+        /* Network form */
+        .network-form input:last-of-type { margin-bottom: 16px; }
+
+        /* Info grids */
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            font-size: 14px;
+        }
+        .info-item {
+            background: var(--bg);
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+        }
+        .info-item strong {
+            display: block;
+            font-size: 11px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        /* Toast */
+        #toast {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%) translateY(16px);
+            background: var(--text);
+            color: #fff;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 13px;
+            opacity: 0;
+            transition: opacity 0.2s, transform 0.2s;
+            pointer-events: none;
+            white-space: nowrap;
+            z-index: 999;
+        }
+        #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+        #toast.ok  { background: var(--on-color); }
+        #toast.err { background: var(--danger); }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>Debug</h1>
+        <button class="btn-outline icon-btn" onclick="window.location.href='/'" title="Back to App">
+            <svg viewBox="0 0 24 24">
+                <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
+            </svg>
+        </button>
+    </header>
+
+    <!-- System Info -->
+    <div class="card">
+        <div class="card-header-row">
+            <h3>System Status</h3>
+            <button class="btn-danger" style="padding: 4px 12px; font-size: 12px;" onclick="rebootSystem()">REBOOT</button>
+        </div>
+        <div class="info-grid" id="sysInfoGrid">
+            <div class="info-item"><strong>WiFi SSID</strong><span id="infoSsid">--</span></div>
+            <div class="info-item"><strong>IP Address</strong><span id="infoIp">--</span></div>
+            <div class="info-item"><strong>Free Heap</strong><span id="infoHeap">--</span></div>
+            <div class="info-item"><strong>Uptime</strong><span id="infoUptime">--</span></div>
+            <div class="info-item"><strong>Storage (FS)</strong><span id="infoFs">--</span></div>
+            <div class="info-item"><strong>Sketch Size</strong><span id="infoSketch">--</span></div>
+            <div class="info-item"><strong>Chip Model</strong><span id="infoChip">--</span></div>
+            <div class="info-item"><strong>CPU Freq</strong><span id="infoCpu">--</span></div>
+            <div class="info-item"><strong>MAC Address</strong><span id="infoMac">--</span></div>
+            <div class="info-item"><strong>SDK Version</strong><span id="infoSdk">--</span></div>
+        </div>
+    </div>
+
+    <!-- LED -->
+    <div class="card">
+        <div class="card-header-row">
+            <div>
+                <h3>Default LED <span style="font-size:12px; font-weight:400; color:var(--text-muted);">GPIO 2</span></h3>
+                <span class="card-hint" style="margin-bottom:0;">Toggle the onboard LED.</span>
+            </div>
+            <div class="quick-control">
+                <span class="toggle-state-label" id="ledStateLabel">OFF</span>
+                <label class="toggle-label" title="Toggle LED">
+                    <input type="checkbox" id="ledSwitch" onchange="onSwitch(this, 2, 'LED', 'ledDot')">
+                    <span class="toggle-track"></span>
+                </label>
+                <div class="status-dot" id="ledDot"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Relay -->
+    <div class="card">
+        <div class="card-header-row">
+            <div>
+                <h3>Kettle Relay <span style="font-size:12px; font-weight:400; color:var(--text-muted);">GPIO 4</span></h3>
+                <span class="card-hint" style="margin-bottom:0;">Directly toggle the kettle relay.</span>
+            </div>
+            <div class="quick-control">
+                <span class="toggle-state-label" id="relayStateLabel">OFF</span>
+                <label class="toggle-label" title="Toggle Relay">
+                    <input type="checkbox" id="relaySwitch" onchange="onSwitch(this, 4, 'Relay', 'relayDot')">
+                    <span class="toggle-track"></span>
+                </label>
+                <div class="status-dot" id="relayDot"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Servo Control -->
+    <div class="card">
+        <h3>Pour Servo <span style="font-size:12px; font-weight:400; color:var(--text-muted);">GPIO 18</span></h3>
+        <span class="card-hint">Adjust the servo angle (0 - 180).</span>
+        <div class="servo-row">
+            <input type="range" id="servoSlider" min="0" max="180" value="0" oninput="document.getElementById('servoVal').innerText = this.value + '°'" onchange="setServo(this.value)">
+            <div class="servo-value" id="servoVal">0°</div>
+        </div>
+    </div>
+
+    <!-- Generic pin tester -->
+    <div class="card">
+        <h3>Hardware Pin Tester</h3>
+        <span class="card-hint">Test any GPIO pin on the ESP32.</span>
+        <div class="pin-row">
+            <input type="number" id="pinNum" placeholder="GPIO Pin (e.g., 2, 4)">
+            <div class="pin-actions">
+                <button class="btn-success" onclick="testPin(1)">SET HIGH</button>
+                <button class="btn-danger"  onclick="testPin(0)">SET LOW</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recipe Dump -->
+    <div class="card">
+        <div class="card-header-row">
+            <div>
+                <h3>Raw Recipes JSON</h3>
+                <span class="card-hint" style="margin-bottom:0;">Current contents of flash memory.</span>
+            </div>
+            <button class="btn-outline icon-btn" style="width: 32px; height: 32px;" onclick="copyRecipes()" title="Copy JSON">
+                <svg viewBox="0 0 24 24" style="width:16px; height:16px;"><path d="M16 1H4C2.9 1 2 1.9 2 3v14h2V3h12V1zm3 4H8C6.9 5 6 5.9 6 7v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+            </button>
+        </div>
+        <div style="background:var(--bg); border:1px solid var(--border); border-radius:6px; padding:10px; font-family:monospace; font-size:11px; overflow-x:auto; max-height:150px; color:var(--text-muted); white-space: pre-wrap;" id="recipeDump">
+            Loading...
+        </div>
+    </div>
+
+    <!-- Network -->
+    <div class="card">
+        <h3>Network Fallback 2 Config</h3>
+        <span class="card-hint">If Hotspot and Fallback 1 fail, it tries this one. Saves to flash memory.</span>
+        <div class="network-form">
+            <input type="text"     id="fb2Ssid" placeholder="SSID">
+            <input type="password" id="fb2Pass" placeholder="Password">
+        </div>
+        <button class="btn-primary" onclick="saveNetwork()">Save Network</button>
+    </div>
+
+    <div id="toast"></div>
+
+    <script>
+        let toastTimer;
+
+        function toast(msg, type = 'ok') {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.className = `show ${type}`;
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => { el.className = ''; }, 2500);
+        }
+
+        function formatUptime(ms) {
+            let s = Math.floor(ms / 1000);
+            let m = Math.floor(s / 60); s = s % 60;
+            let h = Math.floor(m / 60); m = m % 60;
+            return `${h}h ${m}m ${s}s`;
+        }
+
+        function fetchInfo() {
+            fetch('/api/debug/info').then(r => r.json()).then(data => {
+                document.getElementById('infoSsid').innerText = data.ssid || 'Not Connected';
+                document.getElementById('infoIp').innerText = data.ip || '--';
+                document.getElementById('infoHeap').innerText = (data.heap / 1024).toFixed(1) + ' KB';
+                document.getElementById('infoUptime').innerText = formatUptime(data.uptime);
+                
+                const fsUsed = (data.fs_used / 1024).toFixed(1);
+                const fsTotal = (data.fs_total / 1024).toFixed(1);
+                document.getElementById('infoFs').innerText = `${fsUsed} / ${fsTotal} KB`;
+                
+                const sketchSize = (data.sketch_size / 1024 / 1024).toFixed(2);
+                const sketchFree = (data.sketch_free / 1024 / 1024).toFixed(2);
+                document.getElementById('infoSketch').innerText = `${sketchSize} MB (Free: ${sketchFree} MB)`;
+                
+                document.getElementById('infoChip').innerText = `${data.chip_model} (${data.cores} Core)`;
+                document.getElementById('infoCpu').innerText = `${data.cpu_freq} MHz`;
+                document.getElementById('infoMac').innerText = data.mac;
+                document.getElementById('infoSdk').innerText = data.sdk;
+            }).catch(() => {});
+        }
+
+        function fetchRecipes() {
+            fetch('/api/recipes').then(r => r.text()).then(data => {
+                try {
+                    const parsed = JSON.parse(data);
+                    document.getElementById('recipeDump').innerText = JSON.stringify(parsed, null, 2);
+                } catch(e) {
+                    document.getElementById('recipeDump').innerText = data;
+                }
+            }).catch(() => {
+                document.getElementById('recipeDump').innerText = "Error loading recipes.";
+            });
+        }
+
+        function copyRecipes() {
+            const text = document.getElementById('recipeDump').innerText;
+            navigator.clipboard.writeText(text).then(() => {
+                toast('Copied JSON to clipboard!', 'ok');
+            }).catch(err => {
+                toast('Failed to copy', 'err');
+            });
+        }
+
+        function rebootSystem() {
+            if(!confirm("Are you sure you want to reboot the ESP32?")) return;
+            fetch('/api/debug/reboot', { method: 'POST' }).then(() => {
+                toast('Rebooting ESP32...', 'ok');
+            });
+        }
+
+        function stopRecipe() {
+            fetch('/api/stop', { method: 'POST' }).then(() => {
+                toast('Recipe stopped', 'ok');
+            });
+        }
+
+        function setPin(pin, label, dotId, state) {
+            fetch('/api/debug/pin', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ pin, state })
+            }).then(r => {
+                if (!r.ok) throw new Error('Request failed');
+                const s = state === 1 ? 'HIGH' : 'LOW';
+                if (dotId !== '__none__') document.getElementById(dotId).classList.toggle('on', state === 1);
+                toast(`${label} → ${s}`, 'ok');
+            }).catch(err => {
+                toast('Failed to reach ESP32', 'err');
+            });
+        }
+
+        function onSwitch(checkbox, pin, label, dotId) {
+            const state = checkbox.checked ? 1 : 0;
+            const stateLabel = document.getElementById(dotId.replace('Dot', 'StateLabel'));
+            if (stateLabel) stateLabel.textContent = state === 1 ? 'ON' : 'OFF';
+            setPin(pin, label, dotId, state);
+        }
+
+        function testPin(state) {
+            const pin = document.getElementById('pinNum').value;
+            if (!pin) { toast('Enter a GPIO pin number', 'err'); return; }
+            setPin(parseInt(pin), `Pin ${pin}`, '__none__', state);
+        }
+
+        function setServo(angle) {
+            fetch('/api/debug/servo', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ angle: parseInt(angle) })
+            }).then(() => {
+                toast(`Servo → ${angle}°`, 'ok');
+            });
+        }
+
+        function saveNetwork() {
+            const ssid = document.getElementById('fb2Ssid').value.trim();
+            const pass = document.getElementById('fb2Pass').value;
+            if (!ssid) { toast('Enter an SSID', 'err'); return; }
+            fetch('/api/debug/config', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ssid, pass })
+            }).then(r => {
+                if (!r.ok) throw new Error();
+                toast('Network saved to flash!', 'ok');
+                document.getElementById('fb2Ssid').value = '';
+                document.getElementById('fb2Pass').value = '';
+            }).catch(() => {
+                toast('Failed to save network', 'err');
+            });
+        }
+
+        // Init and Poll
+        window.onload = () => {
+            fetchInfo();
+            fetchRecipes();
+            setInterval(fetchInfo, 5000);
+        };
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kettle Controller</title>
+    <style>
+        :root {
+            --bg: #f9fafb; --surface: #ffffff; --text: #111827; 
+            --text-muted: #6b7280; --border: #e5e7eb; --primary: #2563eb; 
+            --danger: #dc2626; --on-color: #10b981;
+        }
+        body { font-family: system-ui, sans-serif; background-color: var(--bg); color: var(--text); padding: 20px; max-width: 600px; margin: 0 auto; }
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+        h1 { margin: 0; }
+        h3 { margin: 0 0 16px 0; }
+        .card { background: var(--surface); border: 1px solid var(--border); padding: 20px; border-radius: 8px; margin-bottom: 16px; }
+        .recipe-item { display: flex; flex-direction: column; padding: 16px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 12px; }
+        .recipe-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-weight: 600; }
+        .sequence-display { display: flex; flex-wrap: wrap; gap: 8px; }
+        .seq-pill { font-size: 12px; padding: 4px 8px; border-radius: 4px; font-weight: 500; background: var(--bg); border: 1px solid var(--border); }
+        .seq-on { border-left: 3px solid var(--on-color); }
+        .seq-off { border-left: 3px solid var(--text-muted); color: var(--text-muted); }
+        
+        button { padding: 8px 16px; border-radius: 6px; border: none; font-weight: 500; cursor: pointer; font-size: 14px; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+        
+        .icon-btn { display: inline-flex; align-items: center; justify-content: center; padding: 8px; width: 36px; height: 36px; }
+        .icon-btn svg { width: 20px; height: 20px; fill: currentColor; }
+        .recipe-actions { display: flex; gap: 4px; }
+        .add-row { display: flex; gap: 10px; align-items: center; }
+        .add-inputs { flex-grow: 1; }
+
+        input { width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: 6px; box-sizing: border-box; font-family: inherit; }
+        .form-hint { font-size: 12px; color: var(--text-muted); margin-top: 0; margin-bottom: 0; display: block; }
+        .add-inputs input:last-child { margin-bottom: 0; }
+        
+        /* Running UI */
+        .running-view { display: none; text-align: center; margin-top: 20px; }
+        .running-view h2 { margin: 0 0 4px 0; font-size: 28px; }
+        .running-view h4 { margin: 0 0 32px 0; color: var(--text-muted); font-weight: normal; }
+        .state-circle { 
+            width: 160px; height: 160px; border-radius: 50%; margin: 0 auto 24px auto; 
+            display: flex; align-items: center; justify-content: center; 
+            color: white; font-size: 36px; font-weight: bold; 
+            transition: background 0.3s, box-shadow 0.3s;
+        }
+        .state-circle.on { background: var(--on-color); }
+        .state-circle.off { background: var(--text-muted); }
+        .time-left { font-size: 48px; font-weight: bold; font-variant-numeric: tabular-nums; margin-bottom: 40px; }
+        .btn-massive { padding: 16px 32px; font-size: 18px; border-radius: 12px; width: 100%; max-width: 300px; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Controller</h1>
+        <button class="btn-outline icon-btn" onclick="window.location.href='/debug'" title="Debug Dashboard">
+            <svg viewBox="0 0 24 24"><path d="M12 20.938A9.034 9.034 0 0 1 3.062 12 9.034 9.034 0 0 1 12 3.062 9.034 9.034 0 0 1 20.938 12 9.034 9.034 0 0 1 12 20.938zm0-16.376a7.342 7.342 0 1 0 0 14.684 7.342 7.342 0 0 0 0-14.684zm1.125 10.188h-2.25v-2.25h2.25v2.25zm0-3.375h-2.25V6.75h2.25v4.625z"/></svg>
+        </button>
+    </header>
+
+    <div class="running-view" id="runningView">
+        <h2 id="runRecipeName">--</h2>
+        <h4 id="runStepText">--</h4>
+        
+        <div class="state-circle" id="runStateCircle">OFF</div>
+        <div class="time-left" id="runTimeLeft">--</div>
+        
+        <button class="btn-danger btn-massive" onclick="stopRunning()">ABORT RECIPE</button>
+    </div>
+
+    <div id="mainView">
+        <div class="card" id="recipeList">
+            <h3>Saved Recipes</h3>
+            <p class="form-hint" id="emptyState">No recipes saved yet.</p>
+            <div id="recipesContainer"></div>
+        </div>
+
+        <div class="card">
+            <h3>Add New Recipe</h3>
+            <div class="add-row">
+                <div class="add-inputs">
+                    <input type="text" id="rName" placeholder="Recipe Name (e.g., Green Tea)">
+                    <input type="text" id="rSequence" placeholder="Sequence (e.g., 5, 2, 10)">
+                </div>
+                <button class="btn-primary icon-btn" onclick="addRecipe()" title="Save Sequence">
+                    <svg viewBox="0 0 24 24"><path fill="#fff" d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                </button>
+            </div>
+            <span class="form-hint" style="margin-top: 12px;">Alternates ON/OFF. E.g., '5, 2, 10' = 5s ON, 2s OFF, 10s ON.</span>
+        </div>
+    </div>
+
+    <script>
+        let recipes = [];
+
+        window.onload = () => {
+            fetch('/api/recipes').then(res => res.json()).then(data => { recipes = data; renderRecipes(); }).catch(() => {});
+        };
+
+        function renderRecipes() {
+            const container = document.getElementById('recipesContainer');
+            const emptyState = document.getElementById('emptyState');
+            container.innerHTML = '';
+            
+            if (recipes.length === 0) { emptyState.style.display = 'block'; return; }
+            emptyState.style.display = 'none';
+            
+            recipes.forEach((recipe, index) => {
+                const item = document.createElement('div');
+                item.className = 'recipe-item';
+                
+                let sequenceHTML = '';
+                recipe.seq.forEach((time, i) => {
+                    const stateClass = (i % 2 === 0) ? 'seq-on' : 'seq-off';
+                    const stateLabel = (i % 2 === 0) ? 'ON' : 'OFF';
+                    let timeStr = time + 's';
+                    if (time >= 60) {
+                        if (time % 60 === 0) {
+                            timeStr = (time / 60) + 'm';
+                        } else {
+                            timeStr = Math.floor(time / 60) + 'm ' + (time % 60) + 's';
+                        }
+                    }
+                    sequenceHTML += `<span class="seq-pill ${stateClass}">${stateLabel} ${timeStr}</span>`;
+                });
+
+                item.innerHTML = `
+                    <div class="recipe-header">
+                        <span>${recipe.name}</span>
+                        <div class="recipe-actions">
+                            <button class="btn-outline icon-btn" style="color: var(--primary); border: none;" onclick="runRecipe(${index})" title="Run Sequence">
+                                <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                            </button>
+                            <button class="btn-outline icon-btn" style="color: var(--danger); border: none;" onclick="deleteRecipe(${index})" title="Delete">
+                                <svg viewBox="0 0 24 24"><path d="M16 9v10H8V9h8m-1.5-6h-5l-1 1H5v2h14V4h-3.5l-1-1zM18 7H6v12c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7z"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="sequence-display">${sequenceHTML}</div>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        function addRecipe() {
+            const name = document.getElementById('rName').value.trim();
+            const seqStr = document.getElementById('rSequence').value.trim();
+            if (!name || !seqStr) return alert("Please fill both fields");
+
+            // Strip whitespace from each segment, drop empty entries,
+            // check for 'm' suffix to multiply by 60, then clamp to minimum 2
+            const seqArray = seqStr.split(',')
+                .map(s => s.trim())
+                .filter(s => s.length > 0)
+                .map(s => {
+                    let mult = 1;
+                    if (s.toLowerCase().endsWith('m')) {
+                        mult = 60;
+                        s = s.slice(0, -1);
+                    }
+                    const val = parseFloat(s) * mult;
+                    return isNaN(val) ? null : Math.max(Math.round(val), 2);
+                })
+                .filter(v => v !== null);
+
+            if (seqArray.length === 0) return alert("Sequence must have at least one valid number (min 2).");
+
+            recipes.push({ name: name, seq: seqArray });
+            saveRecipesToServer();
+            document.getElementById('rName').value = '';
+            document.getElementById('rSequence').value = '';
+        }
+
+        function deleteRecipe(index) {
+            recipes.splice(index, 1);
+            saveRecipesToServer();
+        }
+
+        function saveRecipesToServer() {
+            fetch('/api/recipes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(recipes) })
+            .then(() => renderRecipes());
+        }
+
+        function runRecipe(index) {
+            fetch('/api/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(recipes[index]) });
+        }
+
+        function stopRunning() {
+            fetch('/api/stop', { method: 'POST' });
+        }
+
+        setInterval(() => {
+            fetch('/api/status').then(res => res.json()).then(data => {
+                const mainView = document.getElementById('mainView');
+                const runningView = document.getElementById('runningView');
+
+                if (data.running) {
+                    mainView.style.display = 'none';
+                    runningView.style.display = 'block';
+
+                    document.getElementById('runRecipeName').innerText = data.name;
+                    document.getElementById('runStepText').innerText = `Step ${data.step + 1} of ${data.total_steps}`;
+                    
+                    const circle = document.getElementById('runStateCircle');
+                    circle.innerText = data.relay ? "ON" : "OFF";
+                    circle.className = data.relay ? "state-circle on" : "state-circle off";
+
+                    const timeLeft = Math.ceil(data.time_left / 1000);
+                    let timeStr = timeLeft + 's';
+                    if (timeLeft >= 60) {
+                        if (timeLeft % 60 === 0) timeStr = (timeLeft / 60) + 'm';
+                        else timeStr = Math.floor(timeLeft / 60) + 'm ' + (timeLeft % 60) + 's';
+                    }
+                    document.getElementById('runTimeLeft').innerText = timeStr;
+                } else {
+                    mainView.style.display = 'block';
+                    runningView.style.display = 'none';
+                }
+            }).catch(() => {});
+        }, 1000);
+    </script>
+</body>
+</html>
