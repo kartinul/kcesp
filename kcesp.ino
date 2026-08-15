@@ -6,6 +6,7 @@
 #include <WiFi.h>
 // #include <ESP32Servo.h>
 #include "secrets.h"
+#include "wifi_manager.h"
 
 String dynamic_fb2_ssid = "";
 String dynamic_fb2_pass = "";
@@ -38,57 +39,6 @@ void blinkLED(int times, int delayMs) {
   }
 }
 
-void setupWiFi() {
-  pinMode(LED_PIN, OUTPUT);
-  WiFi.mode(WIFI_STA);
-  int attempts = 0;
-
-  // Try 1: Dynamic Fallback (Priority)
-  if (dynamic_fb2_ssid.length() > 0) {
-    WiFi.begin(dynamic_fb2_ssid.c_str(), dynamic_fb2_pass.c_str());
-    while (WiFi.status() != WL_CONNECTED && attempts < 15) {
-      delay(500);
-      attempts++;
-    }
-    if (WiFi.status() == WL_CONNECTED)
-      current_network_type = 1;
-  }
-
-  // Try 2: Hotspot
-  if (WiFi.status() != WL_CONNECTED) {
-    WiFi.disconnect();
-    WiFi.begin(hotspot_ssid, hotspot_pass);
-    attempts = 0;
-    while (WiFi.status() != WL_CONNECTED && attempts < 15) {
-      delay(500);
-      attempts++;
-    }
-    if (WiFi.status() == WL_CONNECTED)
-      current_network_type = 2;
-  }
-
-  // Try 3: Hardcoded Fallback
-  if (WiFi.status() != WL_CONNECTED) {
-    WiFi.disconnect();
-    if (strlen(fallback_pass) == 0)
-      WiFi.begin(fallback_ssid);
-    else
-      WiFi.begin(fallback_ssid, fallback_pass);
-    attempts = 0;
-    while (WiFi.status() != WL_CONNECTED && attempts < 15) {
-      delay(500);
-      attempts++;
-    }
-    if (WiFi.status() == WL_CONNECTED)
-      current_network_type = 3;
-  }
-
-  if (WiFi.status() == WL_CONNECTED) {
-    blinkLED(current_network_type, 150);
-  } else {
-    blinkLED(4, 100); // Failed all 3
-  }
-}
 
 void stopSequence() {
   is_running = false;
@@ -272,6 +222,7 @@ void setup() {
   dynamic_fb2_ssid = prefs.getString("fb2_ssid", "");
   dynamic_fb2_pass = prefs.getString("fb2_pass", "");
 
+  pinMode(LED_PIN, OUTPUT);
   setupWiFi();
 
   if (MDNS.begin("kettle")) {
@@ -285,28 +236,24 @@ void setup() {
 void loop() {
   server.handleClient();
 
-  static unsigned long last_btn_check = 0;
-  static bool last_btn_state = HIGH;
-  static unsigned long btn_press_time = 0;
-  static bool btn_is_pressed = false;
+  handleWiFiStatusButton(BOOT_PIN);
 
-  if (millis() - last_btn_check > 50) {
+  static unsigned long reset_btn_check = 0;
+  static bool reset_btn_state = HIGH;
+  static unsigned long reset_press_time = 0;
+  static bool reset_is_pressed = false;
+
+  if (millis() - reset_btn_check > 50) {
     bool state = digitalRead(BOOT_PIN);
 
-    if (state == LOW && last_btn_state == HIGH) {
-      btn_press_time = millis();
-      btn_is_pressed = true;
-    } else if (state == HIGH && last_btn_state == LOW) {
-      if (btn_is_pressed) {
-        if (millis() - btn_press_time < 3000) {
-          if (current_network_type > 0)
-            blinkLED(current_network_type, 150);
-        }
-        btn_is_pressed = false;
-      }
-    } else if (state == LOW && btn_is_pressed) {
-      if (millis() - btn_press_time >= 3000) {
-        btn_is_pressed = false;
+    if (state == LOW && reset_btn_state == HIGH) {
+      reset_press_time = millis();
+      reset_is_pressed = true;
+    } else if (state == HIGH && reset_btn_state == LOW) {
+      reset_is_pressed = false;
+    } else if (state == LOW && reset_is_pressed) {
+      if (millis() - reset_press_time >= 3000) {
+        reset_is_pressed = false;
         prefs.putString("fb2_ssid", "");
         prefs.putString("fb2_pass", "");
         blinkLED(3, 50);
@@ -315,8 +262,8 @@ void loop() {
       }
     }
 
-    last_btn_state = state;
-    last_btn_check = millis();
+    reset_btn_state = state;
+    reset_btn_check = millis();
   }
 
   if (is_running) {
